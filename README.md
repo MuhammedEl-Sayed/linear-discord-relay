@@ -2,8 +2,6 @@
 
 A Cloudflare Worker that posts Linear activity to a Discord channel: new issues, status changes, assignee changes and new comments. Other edits are ignored.
 
-Linear's own Discord integration can't do this. It only creates and searches issues and posts a daily summary.
-
 ## Setup
 
 1. In Discord, open Edit Channel > Integrations > Webhooks > New Webhook and copy the URL.
