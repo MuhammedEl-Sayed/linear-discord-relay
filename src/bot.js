@@ -87,7 +87,8 @@ export class DiscordGateway {
   }
 
   async onDiscordMessage(msg) {
-    if (msg.author?.bot || msg.author?.id === this.botUserId) return;
+    // Skip bots, webhooks (including this relay's own posts) and ourselves.
+    if (msg.author?.bot || msg.webhook_id || msg.author?.id === this.botUserId) return;
     const ids = findTicketIds(msg.content, teamKeys(this.env));
     if (ids.length === 0) return;
 

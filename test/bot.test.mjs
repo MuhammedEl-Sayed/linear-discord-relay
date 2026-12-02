@@ -82,12 +82,15 @@ test("a Discord message with a ticket ID gets a reply in the same channel", asyn
   assert.match(calls[1].body.embeds[0].description, /^\[\*\*LON-12\*\* Thing\]/);
 });
 
-test("bot messages and messages without IDs are ignored", async () => {
+test("bots, webhooks, itself and messages without IDs are ignored", async () => {
   const gw = new DiscordGateway({}, env);
   const calls = await withFetch(
     () => new Response("{}"),
     async () => {
       await gw.onDiscordMessage({ id: "m1", channel_id: "c1", author: { id: "b", bot: true }, content: "LON-12" });
+      await gw.onDiscordMessage({ id: "m3", channel_id: "c1", webhook_id: "w1", author: { id: "w1" }, content: "LON-12" });
+      gw.botUserId = "me";
+      await gw.onDiscordMessage({ id: "m4", channel_id: "c1", author: { id: "me" }, content: "LON-12" });
       await gw.onDiscordMessage({ id: "m2", channel_id: "c1", author: { id: "u1" }, content: "no tickets here" });
     },
   );
