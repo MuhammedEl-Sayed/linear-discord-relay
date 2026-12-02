@@ -1,5 +1,8 @@
 // Posts new issues, status changes, assignee changes and new comments to Discord.
 // Secrets: LINEAR_WEBHOOK_SECRET, DISCORD_WEBHOOK_URL.
+// The ticket-link bot lives in bot.js; the cron below keeps its connection open.
+
+export { DiscordGateway } from "./bot.js";
 
 const MAX_AGE_MS = 60 * 1000;
 const COLORS = { created: 0x4cb782, status: 0x26b5ce, assignee: 0x9b59b6, comment: 0x95a5a6 };
@@ -26,6 +29,11 @@ export default {
     // Linear gives up after 5 seconds, so answer first and post in the background.
     if (embed) ctx.waitUntil(postToDiscord(env.DISCORD_WEBHOOK_URL, embed));
     return new Response("OK");
+  },
+
+  async scheduled(event, env) {
+    const gateway = env.GATEWAY.get(env.GATEWAY.idFromName("main"));
+    await gateway.fetch("https://gateway/ensure");
   },
 };
 
