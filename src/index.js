@@ -1,8 +1,18 @@
-// Posts new issues, status changes, assignee changes and new comments to Discord.
+// Posts Linear activity to Discord: issues, comments, documents, projects, initiatives and their updates.
 // Secrets: LINEAR_WEBHOOK_SECRET, DISCORD_WEBHOOK_URL.
 
 const MAX_AGE_MS = 60 * 1000;
-const COLORS = { created: 0x4cb782, status: 0x26b5ce, assignee: 0x9b59b6, comment: 0x95a5a6 };
+const COLORS = {
+  created: 0x4cb782,
+  status: 0x26b5ce,
+  assignee: 0x9b59b6,
+  comment: 0x95a5a6,
+  document: 0xf2c94c,
+  onTrack: 0x4cb782,
+  atRisk: 0xf2994a,
+  offTrack: 0xeb5757,
+};
+const HEALTH = { onTrack: "On track", atRisk: "At risk", offTrack: "Off track" };
 
 export default {
   async fetch(request, env, ctx) {
@@ -67,6 +77,69 @@ export function toEmbed({ action, type, data = {}, updatedFrom = {}, actor, url 
       url,
       color: COLORS.comment,
       description: truncate(data.body ?? "", 600),
+    };
+  }
+
+  if (type === "Document") {
+    const title = data.title || "Untitled document";
+    if (action === "create") {
+      const preview = truncate(data.content ?? "", 300);
+      return {
+        title,
+        url,
+        color: COLORS.document,
+        description: preview ? `New doc from ${who}\n\n${preview}` : `New doc from ${who}`,
+      };
+    }
+    // Content edits arrive on every autosave, so only a rename is worth a post.
+    if (action === "update" && "title" in updatedFrom && updatedFrom.title !== data.title) {
+      return { title, url, color: COLORS.document, description: `${who} renamed it from **${updatedFrom.title || "Untitled"}**` };
+    }
+    return null;
+  }
+
+  if (type === "Project") {
+    const title = data.name || "Project";
+    if (action === "create") {
+      const fields = [field("Status", data.status?.name), field("Lead", data.lead?.name)].filter(Boolean);
+      return { title, url, color: COLORS.created, description: `New project from ${who}`, fields };
+    }
+    if (action === "update") {
+      const lines = [];
+      if ("statusId" in updatedFrom) {
+        lines.push(data.status?.name ? `${who} moved it to **${data.status.name}**` : `${who} changed the status`);
+      }
+      if ("leadId" in updatedFrom) {
+        lines.push(data.lead?.name ? `${who} made **${data.lead.name}** the lead` : `${who} removed the lead`);
+      }
+      if (lines.length === 0) return null;
+      const color = "statusId" in updatedFrom ? COLORS.status : COLORS.assignee;
+      return { title, url, color, description: lines.join("\n") };
+    }
+    return null;
+  }
+
+  if (type === "Initiative") {
+    const title = data.name || "Initiative";
+    if (action === "create") {
+      const fields = [field("Status", data.status), field("Owner", data.owner?.name)].filter(Boolean);
+      return { title, url, color: COLORS.created, description: `New initiative from ${who}`, fields };
+    }
+    if (action === "update" && "status" in updatedFrom && data.status) {
+      return { title, url, color: COLORS.status, description: `${who} moved it to **${data.status}**` };
+    }
+    return null;
+  }
+
+  if ((type === "ProjectUpdate" || type === "InitiativeUpdate") && action === "create") {
+    const parent = type === "ProjectUpdate" ? data.project : data.initiative;
+    const author = data.user?.name ?? who;
+    return {
+      title: `${author} posted an update on ${parent?.name ?? (type === "ProjectUpdate" ? "a project" : "an initiative")}`,
+      url: data.url ?? url,
+      color: COLORS[data.health] ?? COLORS.comment,
+      description: truncate(data.body ?? "", 600),
+      fields: [field("Health", HEALTH[data.health])].filter(Boolean),
     };
   }
 

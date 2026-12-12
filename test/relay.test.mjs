@@ -81,3 +81,45 @@ test("stale delivery is rejected", async () => {
   const { status } = await run(signedRequest({ action: "create", type: "Issue", data: issue }, { timestamp: Date.now() - 5 * 60 * 1000 }));
   assert.equal(status, 401);
 });
+
+test("new document posts its title and a content preview", () => {
+  const embed = toEmbed({
+    action: "create", type: "Document", actor, url: "https://linear.app/acme/document/combat-notes-abc123",
+    data: { title: "Combat notes", content: "y".repeat(400) },
+  });
+  assert.equal(embed.title, "Combat notes");
+  assert.ok(embed.description.startsWith("New doc from alice\n\n"));
+  assert.ok(embed.description.endsWith("…"));
+});
+
+test("document content edits are ignored but renames post", () => {
+  const base = { action: "update", type: "Document", actor, url, data: { title: "Combat design" } };
+  assert.equal(toEmbed({ ...base, updatedFrom: { content: "old" } }), null);
+  assert.equal(toEmbed({ ...base, updatedFrom: { title: "Combat notes" } }).description, "alice renamed it from **Combat notes**");
+});
+
+test("project status and lead changes post, other edits do not", () => {
+  const base = { action: "update", type: "Project", actor, url, data: { name: "Vertical slice", status: { name: "In Progress" }, lead: { name: "Bob" } } };
+  assert.equal(
+    toEmbed({ ...base, updatedFrom: { statusId: "old", leadId: null } }).description,
+    "alice moved it to **In Progress**\nalice made **Bob** the lead",
+  );
+  assert.equal(toEmbed({ ...base, updatedFrom: { description: "old" } }), null);
+});
+
+test("project update posts with health", async () => {
+  const { posted } = await run(
+    signedRequest({
+      action: "create", type: "ProjectUpdate", actor, url,
+      data: { body: "Combat loop is playable.", health: "atRisk", project: { name: "Vertical slice" }, user: { name: "alice" } },
+    }),
+  );
+  const embed = posted[0].body.embeds[0];
+  assert.equal(embed.title, "alice posted an update on Vertical slice");
+  assert.deepEqual(embed.fields, [{ name: "Health", value: "At risk", inline: true }]);
+});
+
+test("initiative status change posts", () => {
+  const embed = toEmbed({ action: "update", type: "Initiative", actor, url, data: { name: "Steam launch", status: "Active" }, updatedFrom: { status: "Planned" } });
+  assert.equal(embed.description, "alice moved it to **Active**");
+});
