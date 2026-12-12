@@ -1,5 +1,8 @@
 // Posts Linear activity to Discord: issues, comments, documents, projects, initiatives and their updates.
 // Secrets: LINEAR_WEBHOOK_SECRET, DISCORD_WEBHOOK_URL.
+// The ticket-link bot lives in bot.js; the cron below keeps its connection open.
+
+export { DiscordGateway } from "./bot.js";
 
 const MAX_AGE_MS = 60 * 1000;
 const COLORS = {
@@ -36,6 +39,11 @@ export default {
     // Linear gives up after 5 seconds, so answer first and post in the background.
     if (embed) ctx.waitUntil(postToDiscord(env.DISCORD_WEBHOOK_URL, embed));
     return new Response("OK");
+  },
+
+  async scheduled(event, env) {
+    const gateway = env.GATEWAY.get(env.GATEWAY.idFromName("main"));
+    await gateway.fetch("https://gateway/ensure");
   },
 };
 
