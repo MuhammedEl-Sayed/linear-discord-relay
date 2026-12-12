@@ -1,7 +1,7 @@
 {
   "name": "linear-discord-relay",
   "version": "1.0.0",
-  "description": "Cloudflare Worker that posts Linear issue and comment activity to a Discord channel",
+  "description": "Cloudflare Worker that posts Linear issues, comments, documents and projects to a Discord channel",
   "license": "MIT",
   "private": false,
   "type": "module",
