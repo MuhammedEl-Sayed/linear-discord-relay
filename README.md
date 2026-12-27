@@ -44,6 +44,15 @@ The bot connects within a minute. A Durable Object holds the connection, and a o
 
 The connection stays open all the time, which uses most of the free plan's daily Durable Object allowance. The $5 paid plan covers it easily.
 
+## Meeting reminder (optional)
+
+`meeting-reminder/` is a separate Worker that pings a Discord role an hour before a weekly meeting. The role is `DISCORD_ROLE_ID` in its `wrangler.toml`, the schedule is next to it, and the meeting time in the message is in `index.js`.
+
+```sh
+npx wrangler deploy -c meeting-reminder/wrangler.toml
+npx wrangler secret put DISCORD_WEBHOOK -c meeting-reminder/wrangler.toml
+```
+
 ## Secrets
 
 | Secret | What it is | Where to get it |
